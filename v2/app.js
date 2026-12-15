@@ -71,7 +71,7 @@ function renderProgress(id) {
     li.toggleAttribute("aria-current", now);
   });
   const at = [...document.querySelectorAll(".progress li")].findIndex((li) => li.classList.contains("now"));
-  if (at >= 0) $("#progBar").style.setProperty("--at", at);   // 2번 실 토막이 지금 단계 자리로(3번 끊어)
+  if (at >= 0) $("#progBar").style.setProperty("--at", at);
 }
 
 document.addEventListener("click", (e) => {
@@ -190,7 +190,7 @@ function showPreview() {
   const r = box.getBoundingClientRect();
   // 모든 영수증을 같은 비율(축척)로: 가장 긴 영수증(CONFIG.maxLengthMm)이 칸 높이에 꼭 맞는 축척.
   // 짧게 쓰면 영수증도 짧게 보여요. 폭은 칸을 넘지 않게.
-  const boxH = r.height || innerHeight * 0.32, boxW = r.width || 300;
+  const boxH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--rh")) || innerHeight * 0.5, boxW = r.width || 300;   // 칸 높이는 영수증을 따라가므로, 축척은 가장 긴 영수증 = --rh(화면 50%)로
   const perDot = Math.min(boxH / (CONFIG.maxLengthMm * CONFIG.dotsPerMm), boxW / state.canvas.width);
   state.canvas.style.width = Math.round(state.canvas.width * perDot) + "px";
   state.canvas.style.height = Math.round(state.canvas.height * perDot) + "px";
@@ -199,7 +199,7 @@ function showPreview() {
 }
 
 // 단계 문구: 글·입력 칸·영수증은 화면 세로 가운데, 버튼은 아래 시계 줄(style.css .actions) → 단계가 바뀌어도 버튼 자리가 같아요.
-// 확인 단계 영수증 칸 = 화면 높이 50%(--rh). 쓴 글 칸은 처음부터 가장 넓게 차는 38자(띄어쓰기 없는 한글 + 커서)가 들어가는 높이 → 많이 써도 밑줄이 안 내려가요.
+// 확인 단계 영수증 칸 높이 = 영수증 길이(가장 긴 영수증 = 화면 높이 50%, --rh). 쓴 글 칸은 처음부터 가장 넓게 차는 38자(띄어쓰기 없는 한글 + 커서)가 들어가는 높이 → 많이 써도 밑줄이 안 내려가요.
 // (2026-12-14 작가 "입력과 확인, 출력을 화면 중앙에 정렬할거야. 엮기도 버튼을 확인과 같은 위치에 두자. 그리고, 38가 들어갈 공간을 애초에 만들어놓자"
 //  → "버튼은 하단에 시간라인에 정렬해야하고, 그걸 제외한 글과 입력창, 영수증 등만 중앙정렬을 해")
 function sizeCopies() {

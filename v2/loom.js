@@ -59,7 +59,7 @@ const Loom = (() => {
   };
 
   /* ---------- 크기 ---------- */
-  let F = 0, M = 0, nowX = 0, threadX = 0;
+  let F = 0, M = 0, nowX = 0, threadX = 0, colsX = 0, lineR = 0;
   // 배치 = 방명록과 같은 짜임: 왼쪽 = 앞사람들 띠(판) | 지금 띠(양옆 나누는 선 = 진한 5번 실) | 오른쪽 쓰는 단(화면 30%)
   // 크기 값(FS·WF·MG·LW·T)은 방명록 web/guestbook/app.js layout()과 같은 식
   function layout() {
@@ -68,20 +68,31 @@ const Loom = (() => {
     F -= F % 2;
     M = Math.round(F * 0.16);
     const FS = Math.max(12, Math.round(vh * 0.013)), WF = Math.round(FS * 1.6), MG = Math.round(FS * 1.8);
-    const LW = Math.round(vw * 0.3), T = Math.max(6, Math.round(FS * 0.7)), WT = Math.max(2, Math.round((Math.round(FS * 1.056) + 1) * 0.16));
+    const LW = Math.round(vw * 0.22),   // 세로선 자리를 정하는 값: 30% → 22%(작가 2026-12-16 "왼쪽 섹션이 이렇게 넓을 필요없어. 줄이자"). 쓰는 단 폭(PW)은 아래에서 세로선까지
+          T = Math.max(6, Math.round(FS * 0.7)), WT = Math.max(2, Math.round((Math.round(FS * 1.056) + 1) * 0.16));
     const pad = Math.round(F * 0.35);                      // 띠 ~ 나누는 선 (방명록 세로 단: 실 폭의 0.35배씩)
-    const over = Math.round(1.5 * F);                      // 북이 띠 밖으로 나와 쉬는 길이(가장 길 때)
-    const panelL = vw - MG - LW;
-    nowX = panelL - Math.round(MG * 1.5) - over - 2 * F;   // 북이 오른쪽에서 쉬어도 쓰는 단 글에 닿지 않게
-    threadX = nowX + 2 * F + pad + Math.round((over - pad) / 2);   // 늘어진 실이 빠져나가는 자리(나누는 선과 쓰는 단 사이)
+        // 쓰는 단 = 화면 왼쪽(작가 2026-12-16 "입력창을 왼쪽에 놓을거야") → 지금 띠는 쓰는 단 오른쪽, 앞사람 띠는 그 오른쪽으로 쌓여요(전에는 거울상: 단 오른쪽, 띠는 왼쪽으로)
+    // 쓰는 단 폭: 세로선 자리(22% 식)에서 MG 앞까지 넓힌 값을 고정. 그 뒤 지금 띠만 북 자리만큼 오른쪽으로(아래)
+    // (작가 2026-12-16 "왼쪽 전체 섹션과 화면 왼쪽끝의 여백을 오른쪽에 내용과 선에 적용해" → "중앙에서 우측까지 세로선의 위치는 고정하고, 좌측섹션을 그 실 위치까지 확장해").
+    const over = Math.round(1.5 * F);                      // 쓰는 단 폭 계산용(예전 북 최대 길이)
+    const panel0 = MG + LW + Math.round(MG * 1.5) + over - pad - Math.round(T / 2) - MG;
+    // 쓰는 단 = 7c3baf8 폭 그대로(1920 25–595), 왼쪽 세로선 = 쓰는 단에서 MG, 지금 띠 = 선에서 pad
+    // (작가 2026-12-16 "왼쪽섹션 정렬이 안맞아보여" → "북 길이도 줄이자" → "지금은 또 왼쪽섹션이 너무 넓어졌어"). 북 최대 0.6em이라 왼쪽에서 쉬어도 끝이 쓰는 단 끝까지만
+    const panelR = panel0;
+    nowX = panelR + MG + Math.round(T / 2) + pad + 6;   // + 6px: 지금 띠·양옆 세로선·앞사람 띠를 6px 오른쪽으로(작가 2026-12-16 "6픽셀정도만 오른쪽으로 이동하고, 우측섹션도 그정도 이동시키자")
+    const PW = panelR - MG;                                // 쓰는 단 폭(--lw)
+    threadX = panelR + Math.round(MG / 2);                 // 늘어진 실이 빠져나가는 자리(쓰는 단과 왼쪽 세로선 사이)
+    lineR = 0;
     nowCol.style.left = nowX + "px";
-    colsEl.style.right = vw - nowX + F * 1.6 + "px";
+    nowCol.style.clipPath = "";
+    colsX = nowX + 2 * F + F * 1.6;
+    colsEl.style.left = colsX + "px"; colsEl.style.right = "";
     $("#edgeL").style.left = nowX - pad - T / 2 + "px";
     $("#edgeR").style.left = nowX + 2 * F + pad - T / 2 + "px";
     const lefts = [nowX];
-    for (let k = 0; k < colsFit(); k++) lefts.push(nowX - F * 1.6 - 2 * F - k * F * (2 + LOOM.colGapEm));
+    for (let k = 0; k < colsFit(); k++) lefts.push(colsX + k * F * (2 + LOOM.colGapEm));
     const n = 12, sp = (2 * F) / n;                        // 띠 하나(2em)에 날실 12가닥
-    $("#warp").replaceChildren(...lefts.filter((x) => x > -2 * F).map((x) => {
+    $("#warp").replaceChildren(...lefts.filter((x) => x < vw).map((x) => {
       const el = document.createElement("i");
       el.style.left = x + "px";
       for (let k = 0; k < n; k++) { const b = document.createElement("b"); b.style.left = Math.round((k + 0.5) * sp - WT / 2) + "px"; el.append(b); }
@@ -92,8 +103,14 @@ const Loom = (() => {
     const g = Math.round(vh * 0.015), P = Math.round(g * 4.5), pd = g;   // 방명록 COVER.em 0.015 · pitch 4.5 · hole 1
     const CVL = Math.round(Math.min(vh * 0.127, (vw * 0.6) / 7.12)), n1 = Math.max(1, Math.ceil((CVL + 2 * pd) / P));   // (작가 2026-12-15 "이전거와 중간정도 두께와 크기": 8.5% → 14% → 중간 12.7%(1080 약 137px), 버튼 0.3 → 0.34 → 0.32, Bold → SemiBold, 괄호 × 0.06 → 0.05, 실 × 0.025 → 0.017)   // 로고 화면 높이 8.5% → 14%(폭 60% 안), 버튼 글자 로고 × 0.3 → 0.34(작가 2026-12-15 "로고크기를 키우고, 온보딩 화면의 버튼 폰트도 두껍게하고, 대괄호와 연결선도 전부 두껍게. 그리고, 더 크게해보자")
     const CVB = Math.max(FS, Math.round(CVL * 0.32));
-    for (const [k, v] of Object.entries({ f: F, m: M, fs: FS, wf: WF, mg: MG, lw: LW, t: T, wt: WT, cvl: CVL, cvb: CVB })) root.setProperty("--" + k, v + "px");
-    root.setProperty("--cvg", Math.round(CVL * 0.37) + "px");   // 로고와 버튼 사이 = 로고 × 0.37(1080 약 51px, 이전 55·직전 46의 중간, 방명록과 같음)   // 로고와 버튼 사이(방명록 --cvg)
+    for (const [k, v] of Object.entries({ f: F, m: M, fs: FS, wf: WF, mg: MG, lw: PW, t: T, wt: WT, cvl: CVL, cvb: CVB })) root.setProperty("--" + k, v + "px");
+    root.setProperty("--cvg", Math.round(CVL * 0.37) + "px");
+    // 로고·버튼 세로 자리 = 방명록 랜딩과 같게(작가 2026-12-16 "로고와 버튼 위치는 방명록위치로 통일해"): 방명록은 로고 칸 n1올 + 버튼 칸 n2올 묶음을
+    // 랜딩 실 올 사이 가운데 줄 중 화면 가운데에 가장 가까운 자리에 놓음(web/guestbook/app.js buildCover --cvy) → 화면 가운데에서 최대 반 올 비켜남. 그 차이만큼 옮김
+    { const bh = $("#start").offsetHeight || CVB * 1.8, n2 = Math.max(1, Math.ceil((bh + 2 * pd) / P));
+      const rows = Math.ceil(vh / P) + 2, y0g = Math.round(vh / 2 - ((rows - 1) * P) / 2) + P / 2;
+      const top = y0g + Math.round((vh / 2 - (n1 + n2) * P / 2 - y0g) / P) * P;
+      root.setProperty("--cvdy", (top + (n1 + n2) * P / 2 - vh / 2) + "px"); }   // 로고와 버튼 사이 = 로고 × 0.37(1080 약 51px, 이전 55·직전 46의 중간, 방명록과 같음)   // 로고와 버튼 사이(방명록 --cvg)
     root.setProperty("--now-x", nowX + "px");
     trimCols();
     applyClip();
@@ -157,10 +174,12 @@ const Loom = (() => {
     }));
     shuttle.style.width = shuttleLen() + "px";
   }
-  // 북 길이 = 남은 글자 수 (빈 칸 1.5em → 다 치면 모듈 한 칸)
+  // 북 길이 = 남은 글자 수 (빈 칸 0.6em → 다 치면 모듈 한 칸)
+  // 최대 길이 1.5em → 0.6em(작가 2026-12-16 "북 길이도 줄이자"): 왼쪽에서 가장 길게 쉴 때 끝이 쓰는 단 오른쪽 끝에 닿고 넘지 않음(띠 ~ 선 pad + 선 반 + MG ≈ 0.6em)
+  const SHUTTLE_MAX = 0.6;
   const shuttleLen = () => {
     const left = Math.max(0, CONFIG.maxChars - [...text].length);
-    return Math.round(M + (1.5 * F - M) * (left / CONFIG.maxChars));
+    return Math.round(M + (SHUTTLE_MAX * F - M) * (left / CONFIG.maxChars));
   };
 
   /* ---------- 짜인 범위 그리기 ---------- */
@@ -212,9 +231,9 @@ const Loom = (() => {
     const strip = nowCol.getBoundingClientRect().left;
     const moving = tailX != null;
     // 붙는 자리: 건널 때는 북의 꼬리, 쉴 때는 띠 쪽 끝
-    const x = moving ? (ltrPick(k) ? r.left : r.right) : (r.right <= strip + 1 ? r.right : r.left);
+    const x = Math.max(lineR, moving ? (ltrPick(k) ? r.left : r.right) : (r.right <= strip + 1 ? r.right : r.left));   // 선에서 잘린 북은 선에서 실이 나옴
     const y = r.top + r.height / 2;
-    const ax = threadX, ay = innerHeight + F * 0.5;                 // 화면 밖 아래(나누는 선과 쓰는 단 사이) 실 끝
+    const ax = threadX, ay = innerHeight + F * 0.5;                 // 화면 밖 아래(쓰는 단과 나누는 선 사이) 실 끝
     const sign = Math.round(frac * 6) % 2 ? 1 : -1;
     const sway = moving ? sign * M * 1.5 * (1 - frac * 0.6) : 0;
     const hang = Math.max(F * 1.5, (ay - y) * 0.75);              // 북 아래로 늘어지는 깊이
@@ -378,11 +397,11 @@ const Loom = (() => {
     col.append(w);
     return col;
   }
-  const colsFit = () => Math.max(1, Math.floor((nowX - F * 1.6) / (F * (2 + LOOM.colGapEm))) + 1);
+  const colsFit = () => Math.max(1, Math.floor((innerWidth - colsX) / (F * (2 + LOOM.colGapEm))) + 1);
   function trimCols() { while (colsEl.children.length > colsFit()) colsEl.lastElementChild.remove(); }
 
   // 출력 뒤: 다 짠 띠가 아래로 끊어 내려가 화면 밖으로 빠지고 → 앞사람 띠들이 한 칸 물러나고
-  // → 옅은 천이 된 띠가 빈 왼쪽 칸에 위에서부터 내려앉아요
+  // → 옅은 천이 된 띠가 빈 칸(지금 띠 바로 오른쪽)에 위에서부터 내려앉아요
   async function dropToLeft(rec) {
     shuttle.style.visibility = "hidden";
     const H = innerHeight + F;
@@ -396,7 +415,7 @@ const Loom = (() => {
     clearNow();
     const slot = (2 + LOOM.colGapEm) * F;
     for (let s = 1; s <= LOOM.shiftSteps; s++) {
-      colsEl.style.transform = `translateX(${Math.round((-slot * s) / LOOM.shiftSteps)}px)`;
+      colsEl.style.transform = `translateX(${Math.round((slot * s) / LOOM.shiftSteps)}px)`;   // 오른쪽으로 물러남
       await wait(LOOM.shiftStepMs);
     }
     const col = makeCol(rec);

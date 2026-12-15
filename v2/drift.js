@@ -39,7 +39,7 @@ const DRIFT = {
     palette: THREADS,
   },
   // 바탕 = 방명록 랜딩의 세로실: 연한 5번 실(60%)을 고르게 + 그 사이를 아주 흐린 5번 실(12%)로 촘촘히 (움직이지 않음)
-  warps: { gap: 125 / 1080, fineDiv: 8, a: 0.6, fineA: 0.12 },   // gap = 화면 높이 배수(1080에서 125px), fineDiv = 연한 실 한 칸을 몇 등분
+  warps: { gap: 125 / 1080, fineDiv: 8, a: 0.6, fineA: 0.12, k: 1.5 },   // k = 세로실 크기 배수(굵기·간격 같이, 작가 2026-12-16 "방명록과 영수증웹 랜딩 둘다 배경 세로실은 키울거고", 1.5는 Claude 값)   // gap = 화면 높이 배수(1080에서 125px), fineDiv = 연한 실 한 칸을 몇 등분
   hole: 0.5,             // 로고·버튼 글자 외곽에서 띄우는 여백(기본 글자 배수). 그 안에서는 떠다니는 띠가 안 보여요
   knock: false,          // 로고·버튼 글자 외곽에서 띠를 비킬지. 2026-12-15 작가 "원래 다른 팀원이 했던거처럼 glassmorphism느낌으로 제목이랑 버튼 뒤에" → 유리(style.css .idle-glass·.idle-start)로 바꿔서 끔. true면 다시 비킴
                          // (2026-12-14 작가 "박스로 안하고, 글자 외곽+ 여백 조금만 줘서 실이 안보이게")
@@ -270,12 +270,13 @@ const Drift = (() => {
 
   // 바탕 세로실(방명록 랜딩과 같은 실): 한 번 놓아 두면 움직이지 않아요
   function warps() {
-    const box = $("#idleWarps"), wt = parseFloat(css("--wt")) || 3, D = DRIFT.warps;
-    const gap = Math.max(60, H * D.gap), n = Math.max(2, Math.round(W / gap)), step = W / n, fine = step / D.fineDiv;
+    const box = $("#idleWarps"), D = DRIFT.warps, wt = (parseFloat(css("--wt")) || 3) * (D.k || 1);
+    const gap = Math.max(60, H * D.gap) * (D.k || 1), n = Math.max(2, Math.round(W / gap)), step = W / n, fine = step / D.fineDiv;
     const els = [];
     for (let k = 0; k * fine <= W + 1; k++) {
       const el = document.createElement("i"), main = k % D.fineDiv === 0;
       el.style.left = Math.round(k * fine - wt / 2) + "px";
+      el.style.width = wt + "px";
       el.style.opacity = main ? D.a : D.fineA;
       els.push(el);
     }
